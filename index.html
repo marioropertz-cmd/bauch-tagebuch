@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e0457b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bauch-Tagebuch">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Mein Bauch-Tagebuch</title>
+<style>
+  :root{
+    --bg1:#fff6f9; --bg2:#ffe2ec;
+    --card:#ffffff; --card2:#fff1f6; --line:#f6cdda;
+    --text:#4a1d35; --muted:#9a6a80; --accent:#d6336c; --accent2:#ff6fa5;
+    --essen:#ff9a8b; --trinken:#f5a0cc; --medi:#c58bf0; --klo:#ff6fa5; --weh:#e0457b;
+    --rot:#d6336c; --orange:#f39a5b; --gruen:#5dbb94;
+    --schatten:0 6px 18px rgba(214,51,108,.13);
+    --serif:"Didot","Bodoni 72","Playfair Display",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;color:var(--text);min-height:100%;
+    font:18px/1.45 -apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    background:linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 100%) fixed}
+  button,input,select{font:inherit;color:inherit}
+  header{position:sticky;top:0;z-index:5;color:#fff;
+    background:linear-gradient(135deg,#ff92ba 0%,#e0457b 100%);
+    box-shadow:0 4px 18px rgba(224,69,123,.32);padding-top:env(safe-area-inset-top)}
+  .kopf{max-width:720px;margin:0 auto;padding:14px 18px 0}
+  h1{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:clamp(1.2rem,5.6vw,1.7rem);letter-spacing:.3px;white-space:nowrap}
+  .gruss{font-size:.92rem;opacity:.95;margin:2px 0 8px}
+  nav{display:flex;gap:4px}
+  nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;
+    padding:10px 4px;color:rgba(255,255,255,.78);cursor:pointer;font-weight:600;letter-spacing:.3px}
+  nav button.an{color:#fff;border-bottom-color:#fff}
+  main{max-width:720px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+  .tagnav{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .tagnav button{width:52px;height:52px;border-radius:50%;border:0;background:var(--card);
+    box-shadow:var(--schatten);font-size:1.7rem;color:var(--accent);cursor:pointer;line-height:1}
+  .tagnav button:disabled{opacity:.35;cursor:default}
+  .tagmitte{flex:1;text-align:center}
+  .taglabel{font-family:var(--serif);font-weight:600;font-size:1.25rem;cursor:pointer}
+  .tagmitte input{background:none;border:0;color:var(--muted);font-size:.9rem;cursor:pointer}
+  .hinweis{border-radius:16px;padding:11px 15px;margin-bottom:14px;font-weight:600}
+  .hinweis.warn{background:#fff0e6;border:1px solid var(--orange);color:#8a3b12}
+  .hinweis.info{background:var(--card);border:1px solid var(--line);color:var(--muted);font-weight:400}
+  .knoepfe{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+  .knoepfe button{height:112px;border-radius:24px;border:0;cursor:pointer;color:var(--text);
+    box-shadow:var(--schatten);display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:4px;font-size:2.2rem;transition:transform .1s}
+  .knoepfe button:active{transform:scale(.96)}
+  .knoepfe button span{font-size:1.05rem;font-weight:700;letter-spacing:.2px}
+  .knoepfe [data-typ=essen]{background:linear-gradient(150deg,#fff 0%,#ffe0da 100%);border-bottom:5px solid var(--essen)}
+  .knoepfe [data-typ=trinken]{background:linear-gradient(150deg,#fff 0%,#ffe2f1 100%);border-bottom:5px solid var(--trinken)}
+  .knoepfe [data-typ=medi]{background:linear-gradient(150deg,#fff 0%,#f1e3ff 100%);border-bottom:5px solid var(--medi)}
+  .knoepfe [data-typ=toilette]{background:linear-gradient(150deg,#fff 0%,#ffd9e7 100%);border-bottom:5px solid var(--klo)}
+  .knoepfe [data-typ=bauchweh]{grid-column:span 2;height:74px;flex-direction:row;gap:12px;color:#fff;
+    background:linear-gradient(135deg,#ff8fb3 0%,#e0457b 100%)}
+  .zusammen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .pille{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:.9rem}
+  ul.liste{list-style:none;margin:0;padding:0}
+  ul.liste li{display:flex;gap:12px;align-items:center;background:var(--card);
+    box-shadow:0 3px 10px rgba(214,51,108,.08);border-left:6px solid var(--line);
+    border-radius:16px;padding:13px 15px;margin-bottom:9px;cursor:pointer}
+  ul.liste li.essen{border-left-color:var(--essen)}
+  ul.liste li.trinken{border-left-color:var(--trinken)}
+  ul.liste li.medi{border-left-color:var(--medi)}
+  ul.liste li.toilette{border-left-color:var(--klo)}
+  ul.liste li.bauchweh{border-left-color:var(--weh)}
+  .zeit{font-weight:700;min-width:52px;color:var(--accent)}
+  .ico{font-size:1.4rem}
+  .was{flex:1}
+  .was small{display:block;color:var(--muted)}
+  .leer{color:var(--muted);text-align:center;padding:26px 8px;font-style:italic}
+  /* Dialog */
+  dialog{width:min(560px,94vw);border:0;border-radius:26px;background:#fff;color:var(--text);
+    padding:0;box-shadow:0 24px 60px rgba(120,20,60,.32)}
+  dialog::backdrop{background:rgba(74,29,53,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  dialog form{padding:20px}
+  dialog h2{margin:0 0 14px;font-size:1.45rem;font-family:var(--serif);font-weight:600;color:var(--accent)}
+  .feld{margin-bottom:14px}
+  .label{display:block;color:var(--muted);font-size:.92rem;margin-bottom:6px}
+  input[type=text],input[type=time]{width:100%;padding:12px 14px;border-radius:14px;-webkit-appearance:none;appearance:none;
+    border:1px solid var(--line);background:var(--card2);font-size:1.1rem;color:var(--text);min-height:50px}
+  input:focus{outline:2px solid var(--accent2);outline-offset:1px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chips button{background:var(--card2);border:1px solid var(--line);border-radius:999px;
+    padding:6px 13px;cursor:pointer;font-size:.92rem}
+  .wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+  .wahl button{padding:13px 8px;border-radius:14px;border:2px solid var(--line);
+    background:#fff;cursor:pointer;font-weight:600}
+  .wahl button.an{border-color:var(--accent);background:var(--accent);color:#fff}
+  .haken{display:flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer}
+  .haken input{width:22px;height:22px;accent-color:var(--accent)}
+  .aktionen{display:flex;gap:8px;margin-top:18px}
+  .aktionen button{padding:13px 15px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card2);cursor:pointer;font-weight:600}
+  .aktionen .primaer{margin-left:auto;border:0;color:#fff;background:linear-gradient(135deg,#ff6fa5,#d6336c);
+    box-shadow:0 4px 12px rgba(214,51,108,.3)}
+  .aktionen .loeschen{color:var(--rot);background:#fff}
+  .fehler{color:var(--rot);min-height:1.2em;font-size:.92rem}
+  /* Auswertung */
+  .karte{background:var(--card);border-radius:22px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--schatten)}
+  .karte h3{margin:0 0 6px;font-size:1.3rem;font-family:var(--serif);font-weight:600;color:var(--accent)}
+  .karte p{margin:4px 0 10px;color:var(--muted);font-size:.92rem}
+  .einst{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  .einst label{display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+  select{padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--text)}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:.85rem}
+  td.z{text-align:center}
+  .balken{height:10px;border-radius:5px;background:var(--card2);overflow:hidden;min-width:60px}
+  .balken i{display:block;height:100%;border-radius:5px}
+  .wenig{opacity:.5}
+  .mehrknopf{display:block;width:100%;text-align:left;padding:15px 18px;margin-bottom:12px;color:var(--text);
+    border-radius:18px;border:0;background:var(--card);box-shadow:var(--schatten);cursor:pointer;font-weight:600}
+  .mehrknopf small{display:block;font-weight:400;color:var(--muted)}
+  #status{color:var(--accent);min-height:1.4em;font-weight:600}
+  #druck{display:none}
+  @media print{
+    body{background:#fff;color:#000;font-size:11pt}
+    header,main,dialog{display:none!important}
+    #druck{display:block}
+    #druck table{font-size:10pt}
+    #druck th,#druck td{border-bottom:1px solid #bbb;color:#000}
+    #druck h2{margin:14px 0 4px;font-size:12pt;border-bottom:2px solid #000}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="kopf">
+    <h1>🌸 Mein Bauch-Tagebuch</h1>
+    <div class="gruss" id="gruss"></div>
+    <nav>
+      <button data-ansicht="tag" class="an">Tag</button>
+      <button data-ansicht="auswertung">Auswertung</button>
+      <button data-ansicht="mehr">Mehr</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- TAG -->
+  <section id="v-tag">
+    <div class="tagnav">
+      <button id="zurueck" aria-label="Tag zurück">‹</button>
+      <div class="tagmitte">
+        <div class="taglabel" id="taglabel"></div>
+        <input type="date" id="datum" aria-label="Datum wählen">
+      </div>
+      <button id="vor" aria-label="Tag vor">›</button>
+    </div>
+    <div id="stuhlhinweis"></div>
+    <div class="knoepfe">
+      <button data-typ="essen">🍽️<span>Essen</span></button>
+      <button data-typ="trinken">🥤<span>Trinken</span></button>
+      <button data-typ="medi">💊<span>Medikament</span></button>
+      <button data-typ="toilette">🚽<span>Toilette</span></button>
+      <button data-typ="bauchweh">😣<span>Bauchweh (ohne Toilette)</span></button>
+    </div>
+    <div class="zusammen" id="zusammen"></div>
+    <ul class="liste" id="liste"></ul>
+  </section>
+
+  <!-- AUSWERTUNG -->
+  <section id="v-auswertung" hidden>
+    <div class="einst">
+      <label>Zeitraum
+        <select id="aZeitraum">
+          <option value="7">letzte 7 Tage</option>
+          <option value="14" selected>letzte 14 Tage</option>
+          <option value="30">letzte 30 Tage</option>
+          <option value="90">letzte 90 Tage</option>
+          <option value="0">alles</option>
+        </select>
+      </label>
+      <label>Durchfall gilt als „danach“, wenn innerhalb von
+        <select id="aFenster">
+          <option value="3">3 Stunden</option>
+          <option value="6" selected>6 Stunden</option>
+          <option value="12">12 Stunden</option>
+        </select>
+      </label>
+    </div>
+    <div class="karte">
+      <h3>🔎 Was kam vor dem Durchfall?</h3>
+      <p>Für jedes Lebensmittel und Getränk siehst du, wie oft danach Durchfall kam. Das ist nur ein Hinweis, kein Beweis. Je mehr Tage du einträgst, desto klarer wird das Bild. Blasse Zeilen haben noch zu wenig Daten.</p>
+      <div id="aLebensmittel"></div>
+    </div>
+    <div class="karte">
+      <h3>📅 Tage im Überblick</h3>
+      <p>💊 Medikament · 💧 Durchfall · ✅ normal · 🪨 hart · ⛔ nichts gekommen · 😣 Bauchweh/Krämpfe</p>
+      <div id="aTage"></div>
+    </div>
+  </section>
+
+  <!-- MEHR -->
+  <section id="v-mehr" hidden>
+    <div class="einst">
+      <label>Zeitraum für Ausdruck und Excel
+        <select id="mZeitraum">
+          <option value="7">letzte 7 Tage</option>
+          <option value="14">letzte 14 Tage</option>
+          <option value="30" selected>letzte 30 Tage</option>
+          <option value="90">letzte 90 Tage</option>
+          <option value="0">alles</option>
+        </select>
+      </label>
+    </div>
+    <button class="mehrknopf" id="mDruck">🖨️ Für den Arzt ausdrucken<small>Übersicht und alle Einträge, auch als PDF speicherbar</small></button>
+    <button class="mehrknopf" id="mCsv">📊 Als Excel-Datei speichern<small>CSV-Datei, öffnet sich in Excel</small></button>
+    <button class="mehrknopf" id="mSichern">💾 Sicherung speichern<small>Alle Einträge als Datei. Ab und zu machen!</small></button>
+    <button class="mehrknopf" id="mLaden">📂 Sicherung laden<small>Einträge aus einer Sicherungsdatei zurückholen</small></button>
+    <input type="file" id="mDatei" accept=".json,application/json" hidden>
+    <div id="status"></div>
+    <div class="hinweis info">Die Einträge bleiben nur hier in diesem Chrome auf diesem Rechner. Nichts geht ins Internet. Wenn der Browserverlauf komplett gelöscht wird, sind sie weg. Deshalb ab und zu „Sicherung speichern“.</div>
+  </section>
+</main>
+
+<!-- EINGABE-DIALOG -->
+<dialog id="dlg">
+  <form id="frm" novalidate>
+    <h2 id="dTitel"></h2>
+    <div class="feld">
+      <span class="label">Uhrzeit</span>
+      <input type="time" id="fZeit">
+    </div>
+    <div class="feld" id="bText">
+      <span class="label" id="fTextLabel">Was?</span>
+      <input type="text" id="fText" autocomplete="off">
+      <div class="chips" id="fVorschlag"></div>
+      <label class="haken" id="bFettig"><input type="checkbox" id="fFettig"> eher fettig</label>
+    </div>
+    <div class="feld" id="bMenge">
+      <span class="label" id="fMengeLabel">Menge</span>
+      <div class="wahl" id="fMenge"></div>
+    </div>
+    <div id="bKlo">
+      <div class="feld">
+        <span class="label">Wie war der Stuhlgang?</span>
+        <div class="wahl" id="fStuhl"></div>
+      </div>
+      <div class="feld">
+        <span class="label">Bauchkrämpfe?</span>
+        <div class="wahl" id="fKraempfe">
+          <button type="button" data-wert="nein">Ohne Krämpfe</button>
+          <button type="button" data-wert="ja">😣 Mit Krämpfen</button>
+        </div>
+      </div>
+    </div>
+    <div class="feld">
+      <span class="label">Notiz (freiwillig)</span>
+      <input type="text" id="fNotiz" autocomplete="off">
+    </div>
+    <div class="fehler" id="fFehler"></div>
+    <div class="aktionen">
+      <button type="button" class="loeschen" id="fLoeschen">Löschen</button>
+      <button type="button" id="fAbbrechen">Abbrechen</button>
+      <button type="submit" class="primaer">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="druck"></div>
+
+<script>
+const KEY = 'bauchtagebuch_v1';
+const $ = s => document.querySelector(s);
+const TYPEN = {
+  essen:    {icon:'🍽️', name:'Essen'},
+  trinken:  {icon:'🥤', name:'Trinken'},
+  medi:     {icon:'💊', name:'Medikament'},
+  toilette: {icon:'🚽', name:'Toilette'},
+  bauchweh: {icon:'😣', name:'Bauchweh'}
+};
+const STAERKEN = ['leicht', 'mittel', 'stark'];
+const STUHL = {
+  durchfall: {icon:'💧', name:'Durchfall'},
+  normal:    {icon:'✅', name:'Normal'},
+  hart:      {icon:'🪨', name:'Hart / Verstopfung'},
+  keiner:    {icon:'⛔', name:'Nichts gekommen'}
+};
+const MENGEN = ['½ Beutel', '1 Beutel', '2 Beutel'];
+
+let daten = laden();
+function laden(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function speichern(){ localStorage.setItem(KEY, JSON.stringify(daten)); }
+
+const pad = n => String(n).padStart(2,'0');
+const isoDatum = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const heute = () => isoDatum(new Date());
+const jetztZeit = () => { const d = new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const zeitpunkt = e => new Date(e.datum+'T'+e.zeit);
+const tagVerschieben = (iso, n) => { const d = new Date(iso+'T12:00'); d.setDate(d.getDate()+n); return isoDatum(d); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+function tagLabel(iso){
+  const d = new Date(iso+'T12:00');
+  if (iso === heute()) return 'Heute';
+  if (iso === tagVerschieben(heute(), -1)) return 'Gestern';
+  return d.toLocaleDateString('de-DE',{weekday:'long'});
+}
+function kurzDatum(iso){
+  return new Date(iso+'T12:00').toLocaleDateString('de-DE',{weekday:'short', day:'2-digit', month:'2-digit'});
+}
+
+function beschreibung(e){
+  if (e.typ === 'toilette'){
+    const s = STUHL[e.stuhl] ? STUHL[e.stuhl].name : 'Toilette';
+    return s + (e.kraempfe ? ' · mit Bauchkrämpfen' : ' · ohne Krämpfe');
+  }
+  if (e.typ === 'medi') return (e.text || 'Medikament') + (e.menge ? ' · ' + e.menge : '');
+  if (e.typ === 'bauchweh') return 'Bauchweh' + (e.staerke ? ' · ' + e.staerke : '');
+  return (e.text || '') + (e.fettig ? ' · fettig' : '');
+}
+function icon(e){
+  if (e.typ === 'toilette' && STUHL[e.stuhl]) return STUHL[e.stuhl].icon;
+  return TYPEN[e.typ].icon;
+}
+
+/* ---------- Ansichten ---------- */
+let ansicht = 'tag';
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  ansicht = b.dataset.ansicht;
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('an', x === b));
+  ['tag','auswertung','mehr'].forEach(v => $('#v-'+v).hidden = (v !== ansicht));
+  if (ansicht === 'auswertung') renderAuswertung();
+}));
+
+/* ---------- Tag ---------- */
+let aktTag = heute();
+$('#zurueck').onclick = () => { aktTag = tagVerschieben(aktTag, -1); renderTag(); };
+$('#vor').onclick = () => { if (aktTag < heute()) { aktTag = tagVerschieben(aktTag, 1); renderTag(); } };
+$('#datum').onchange = e => { if (e.target.value) { aktTag = e.target.value > heute() ? heute() : e.target.value; renderTag(); } };
+$('#taglabel').onclick = () => { aktTag = heute(); renderTag(); };
+
+function renderTag(){
+  $('#datum').value = aktTag;
+  $('#datum').max = heute();
+  $('#taglabel').textContent = tagLabel(aktTag);
+  $('#vor').disabled = aktTag >= heute();
+
+  const eintraege = daten.filter(e => e.datum === aktTag).sort((a,b) => a.zeit.localeCompare(b.zeit));
+  $('#liste').innerHTML = eintraege.length
+    ? eintraege.map(e => `<li class="${e.typ}" data-id="${e.id}">
+        <span class="zeit">${esc(e.zeit)}</span><span class="ico">${icon(e)}</span>
+        <span class="was">${esc(beschreibung(e))}${e.notiz ? '<small>'+esc(e.notiz)+'</small>' : ''}</span></li>`).join('')
+    : '<li class="leer" style="cursor:default;border:0;background:none;display:block">Noch nichts eingetragen.<br>Tippe oben auf einen Knopf.</li>';
+  $('#liste').querySelectorAll('li[data-id]').forEach(li => li.onclick = () => oeffnen(null, li.dataset.id));
+
+  const klo = eintraege.filter(e => e.typ === 'toilette');
+  const z = k => klo.filter(e => e.stuhl === k).length;
+  const pillen = [];
+  if (z('durchfall')) pillen.push('💧 Durchfall: ' + z('durchfall'));
+  if (z('normal')) pillen.push('✅ Normal: ' + z('normal'));
+  if (z('hart')) pillen.push('🪨 Hart: ' + z('hart'));
+  const kr = klo.filter(e => e.kraempfe).length + eintraege.filter(e => e.typ === 'bauchweh').length;
+  if (kr) pillen.push('😣 Bauchweh/Krämpfe: ' + kr);
+  const me = eintraege.filter(e => e.typ === 'medi').length;
+  if (me) pillen.push('💊 Medikament: ' + me + '×');
+  $('#zusammen').innerHTML = pillen.map(p => `<span class="pille">${p}</span>`).join('');
+
+  // Hinweis: Tage ohne Stuhlgang
+  let hinweis = '';
+  if (aktTag === heute()){
+    const jetzt = new Date();
+    const stuhl = daten.filter(e => e.typ === 'toilette' && e.stuhl !== 'keiner').map(zeitpunkt).filter(d => d <= jetzt);
+    if (stuhl.length){
+      const letzter = new Date(Math.max(...stuhl));
+      const tage = Math.round((new Date(heute()+'T12:00') - new Date(isoDatum(letzter)+'T12:00')) / 864e5);
+      if (tage >= 2) hinweis = `<div class="hinweis warn">⚠️ Seit ${tage} Tagen kein Stuhlgang eingetragen.</div>`;
+    }
+  }
+  $('#stuhlhinweis').innerHTML = hinweis;
+}
+
+/* ---------- Eingabe-Dialog ---------- */
+const dlg = $('#dlg');
+let bearbeitet = null, typ = null, wahlStuhl = null, wahlKraempfe = 'nein', wahlMenge = null, loeschenScharf = false;
+
+document.querySelectorAll('.knoepfe button').forEach(b => b.onclick = () => oeffnen(b.dataset.typ));
+
+function vorschlaege(t){
+  const zaehler = {};
+  daten.filter(e => e.typ === t && e.text).forEach(e => { const k = e.text.trim(); zaehler[k] = (zaehler[k]||0) + 1; });
+  return Object.entries(zaehler).sort((a,b) => b[1]-a[1]).slice(0,10).map(x => x[0]);
+}
+
+function wahlSetzen(container, wert){
+  container.querySelectorAll('button').forEach(b => b.classList.toggle('an', b.dataset.wert === wert));
+}
+
+function oeffnen(neuTyp, id){
+  bearbeitet = id ? daten.find(e => e.id === id) : null;
+  typ = bearbeitet ? bearbeitet.typ : neuTyp;
+  const e = bearbeitet || {};
+  loeschenScharf = false;
+  $('#fLoeschen').textContent = 'Löschen';
+  $('#fLoeschen').hidden = !bearbeitet;
+  $('#fFehler').textContent = '';
+  $('#dTitel').textContent = TYPEN[typ].icon + ' ' + TYPEN[typ].name + (bearbeitet ? ' ändern' : '');
+  $('#fZeit').value = e.zeit || (aktTag === heute() ? jetztZeit() : '12:00');
+  $('#fNotiz').value = e.notiz || '';
+
+  $('#bText').hidden = typ === 'toilette' || typ === 'bauchweh';
+  $('#bFettig').hidden = typ !== 'essen';
+  $('#bMenge').hidden = typ !== 'medi' && typ !== 'bauchweh';
+  $('#bKlo').hidden = typ !== 'toilette';
+
+  if (typ === 'essen' || typ === 'trinken' || typ === 'medi'){
+    $('#fTextLabel').textContent = typ === 'essen' ? 'Was hast du gegessen?' : typ === 'trinken' ? 'Was hast du getrunken?' : 'Welches Medikament?';
+    let text = e.text || '';
+    if (!bearbeitet && typ === 'medi'){
+      const letztes = daten.filter(x => x.typ === 'medi').sort((a,b) => zeitpunkt(b) - zeitpunkt(a))[0];
+      text = letztes ? letztes.text : 'Cholestyramin 4 g';
+    }
+    $('#fText').value = text;
+    $('#fText').placeholder = typ === 'essen' ? 'z. B. Toast mit Käse' : typ === 'trinken' ? 'z. B. Kaffee' : '';
+    $('#fFettig').checked = !!e.fettig;
+    const vs = vorschlaege(typ);
+    $('#fVorschlag').innerHTML = vs.map(v => `<button type="button">${esc(v)}</button>`).join('');
+    $('#fVorschlag').querySelectorAll('button').forEach(b => b.onclick = () => { $('#fText').value = b.textContent; });
+  }
+  if (typ === 'medi' || typ === 'bauchweh'){
+    let optionen = MENGEN;
+    if (typ === 'medi'){
+      let letzteMenge = null;
+      if (!bearbeitet){
+        const l = daten.filter(x => x.typ === 'medi').sort((a,b) => zeitpunkt(b) - zeitpunkt(a))[0];
+        letzteMenge = l ? l.menge : null;
+      }
+      wahlMenge = e.menge || letzteMenge || '1 Beutel';
+      $('#fMengeLabel').textContent = 'Menge';
+    } else {
+      optionen = STAERKEN;
+      wahlMenge = e.staerke || 'mittel';
+      $('#fMengeLabel').textContent = 'Wie stark?';
+    }
+    $('#fMenge').innerHTML = optionen.map(m => `<button type="button" data-wert="${m}">${m}</button>`).join('');
+    $('#fMenge').querySelectorAll('button').forEach(b => b.onclick = () => { wahlMenge = b.dataset.wert; wahlSetzen($('#fMenge'), wahlMenge); });
+    wahlSetzen($('#fMenge'), wahlMenge);
+  }
+  if (typ === 'toilette'){
+    wahlStuhl = e.stuhl || null;
+    wahlKraempfe = e.kraempfe ? 'ja' : 'nein';
+    $('#fStuhl').innerHTML = Object.entries(STUHL).map(([k,v]) => `<button type="button" data-wert="${k}">${v.icon} ${v.name}</button>`).join('');
+    $('#fStuhl').querySelectorAll('button').forEach(b => b.onclick = () => { wahlStuhl = b.dataset.wert; wahlSetzen($('#fStuhl'), wahlStuhl); });
+    wahlSetzen($('#fStuhl'), wahlStuhl);
+    wahlSetzen($('#fKraempfe'), wahlKraempfe);
+  }
+  dlg.showModal();
+  if (typ === 'essen' || typ === 'trinken') setTimeout(() => $('#fText').focus(), 50);
+}
+
+$('#fKraempfe').querySelectorAll('button').forEach(b => b.onclick = () => { wahlKraempfe = b.dataset.wert; wahlSetzen($('#fKraempfe'), wahlKraempfe); });
+$('#fAbbrechen').onclick = () => dlg.close();
+$('#fLoeschen').onclick = () => {
+  if (!loeschenScharf){ loeschenScharf = true; $('#fLoeschen').textContent = 'Wirklich löschen?'; return; }
+  daten = daten.filter(e => e.id !== bearbeitet.id);
+  speichern(); dlg.close(); renderTag();
+};
+
+$('#frm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const zeit = $('#fZeit').value;
+  const text = $('#fText').value.trim();
+  if (!zeit) { $('#fFehler').textContent = 'Bitte eine Uhrzeit eintragen.'; return; }
+  if ((typ === 'essen' || typ === 'trinken') && !text) { $('#fFehler').textContent = 'Bitte kurz eintragen, was es war.'; return; }
+  if (typ === 'toilette' && !wahlStuhl) { $('#fFehler').textContent = 'Bitte antippen, wie der Stuhlgang war.'; return; }
+
+  const eintrag = bearbeitet || { id: neueId(), datum: aktTag, typ };
+  eintrag.zeit = zeit;
+  eintrag.notiz = $('#fNotiz').value.trim();
+  if (typ === 'toilette'){ eintrag.stuhl = wahlStuhl; eintrag.kraempfe = wahlKraempfe === 'ja'; }
+  else if (typ !== 'bauchweh') { eintrag.text = text || (typ === 'medi' ? 'Medikament' : ''); }
+  if (typ === 'essen') eintrag.fettig = $('#fFettig').checked;
+  if (typ === 'medi') eintrag.menge = wahlMenge;
+  if (typ === 'bauchweh') eintrag.staerke = wahlMenge;
+  if (!bearbeitet) daten.push(eintrag);
+  speichern(); dlg.close(); renderTag();
+});
+
+/* ---------- Auswertung ---------- */
+$('#aZeitraum').onchange = renderAuswertung;
+$('#aFenster').onchange = renderAuswertung;
+
+function abDatum(tage){ return tage ? tagVerschieben(heute(), -(tage-1)) : '0000-00-00'; }
+
+function bestandteile(e){
+  const teile = new Set();
+  String(e.text || '').toLowerCase()
+    .split(/,|\+|&|\/|;|\bmit\b|\bund\b/)
+    .map(s => s.trim()).filter(s => s.length > 1)
+    .forEach(s => teile.add(s));
+  if (e.fettig) teile.add('(fettiges Essen)');
+  return [...teile];
+}
+
+function tagesStatistik(tage){
+  const grenze = abDatum(tage);
+  const tageMap = {};
+  daten.filter(e => e.datum >= grenze && e.datum <= heute()).forEach(e => {
+    const t = tageMap[e.datum] || (tageMap[e.datum] = {medi:[], durchfall:0, normal:0, hart:0, keiner:0, kraempfe:0});
+    if (e.typ === 'medi') t.medi.push(e.menge || '');
+    if (e.typ === 'toilette'){ t[e.stuhl] = (t[e.stuhl]||0) + 1; if (e.kraempfe) t.kraempfe++; }
+    if (e.typ === 'bauchweh') t.kraempfe++;
+  });
+  // Tage ohne Eintrag im Zeitraum auch zeigen (wichtig bei Verstopfung)
+  const alle = Object.keys(tageMap).sort();
+  if (alle.length){
+    let d = tage ? grenze : alle[0];
+    if (d < alle[0]) d = alle[0];
+    while (d <= heute()){ if (!tageMap[d]) tageMap[d] = {medi:[], durchfall:0, normal:0, hart:0, keiner:0, kraempfe:0, leer:true}; d = tagVerschieben(d, 1); }
+  }
+  return Object.entries(tageMap).sort((a,b) => b[0].localeCompare(a[0]));
+}
+
+function tagesTabelle(liste){
+  if (!liste.length) return '<div class="leer">Noch keine Einträge in diesem Zeitraum.</div>';
+  const zelle = n => n ? n : '·';
+  return `<table><thead><tr><th>Tag</th><th class="z">💊</th><th class="z">💧</th><th class="z">✅</th><th class="z">🪨</th><th class="z">⛔</th><th class="z">😣</th></tr></thead><tbody>` +
+    liste.map(([iso,t]) => `<tr${t.leer ? ' class="wenig"' : ''}><td>${kurzDatum(iso)}</td>
+      <td class="z">${t.medi.length ? esc(t.medi.join(', ')) : '·'}</td>
+      <td class="z">${zelle(t.durchfall)}</td><td class="z">${zelle(t.normal)}</td><td class="z">${zelle(t.hart)}</td>
+      <td class="z">${zelle(t.keiner)}</td><td class="z">${zelle(t.kraempfe)}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+function renderAuswertung(){
+  const tage = +$('#aZeitraum').value;
+  const fensterMs = +$('#aFenster').value * 3600e3;
+  const grenze = abDatum(tage);
+  const durchfaelle = daten.filter(e => e.typ === 'toilette' && e.stuhl === 'durchfall').map(zeitpunkt);
+  const stats = {};
+  daten.filter(e => (e.typ === 'essen' || e.typ === 'trinken') && e.datum >= grenze).forEach(e => {
+    const t = zeitpunkt(e);
+    const treffer = durchfaelle.some(d => d > t && d - t <= fensterMs);
+    bestandteile(e).forEach(k => {
+      const s = stats[k] || (stats[k] = {name:k, anzahl:0, treffer:0, typ:e.typ});
+      s.anzahl++; if (treffer) s.treffer++;
+    });
+  });
+  const zeilen = Object.values(stats).sort((a,b) => {
+    const wa = a.anzahl >= 2, wb = b.anzahl >= 2;
+    if (wa !== wb) return wa ? -1 : 1;
+    return (b.treffer/b.anzahl - a.treffer/a.anzahl) || (b.anzahl - a.anzahl);
+  });
+  $('#aLebensmittel').innerHTML = zeilen.length
+    ? `<table><thead><tr><th>Lebensmittel</th><th class="z">gegessen</th><th class="z">danach Durchfall</th><th></th></tr></thead><tbody>` +
+      zeilen.map(s => {
+        const q = Math.round(s.treffer / s.anzahl * 100);
+        const farbe = q >= 60 ? 'var(--rot)' : q >= 30 ? 'var(--orange)' : 'var(--gruen)';
+        return `<tr${s.anzahl < 2 ? ' class="wenig"' : ''}><td>${TYPEN[s.typ].icon} ${esc(s.name)}</td>
+          <td class="z">${s.anzahl}×</td><td class="z">${s.treffer}× (${q} %)</td>
+          <td><div class="balken"><i style="width:${q}%;background:${farbe}"></i></div></td></tr>`;
+      }).join('') + '</tbody></table>'
+    : '<div class="leer">Noch keine Mahlzeiten in diesem Zeitraum.</div>';
+  $('#aTage').innerHTML = tagesTabelle(tagesStatistik(tage));
+}
+
+/* ---------- Mehr: Druck, Excel, Sicherung ---------- */
+function herunterladen(name, inhalt, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([inhalt], {type: mime}));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function status(t){ $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 6000); }
+
+$('#mDruck').onclick = () => {
+  const tage = +$('#mZeitraum').value;
+  const grenze = abDatum(tage);
+  const sel = daten.filter(e => e.datum >= grenze).sort((a,b) => (a.datum+a.zeit).localeCompare(b.datum+b.zeit));
+  const tageListe = [...new Set(sel.map(e => e.datum))];
+  let html = `<h1 style="font-size:16pt;margin:0">Bauch-Tagebuch</h1>
+    <p>Zeitraum: ${tage ? 'letzte ' + tage + ' Tage' : 'alle Einträge'} · gedruckt am ${new Date().toLocaleDateString('de-DE')}</p>
+    <h2>Übersicht</h2>
+    <p style="font-size:9pt">💊 Medikament · 💧 Durchfall · ✅ normal · 🪨 hart · ⛔ nichts gekommen · 😣 Bauchkrämpfe</p>
+    ${tagesTabelle(tagesStatistik(tage))}
+    <h2>Alle Einträge</h2>`;
+  tageListe.forEach(d => {
+    html += `<h3 style="margin:10px 0 2px;font-size:11pt">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}</h3><table><tbody>` +
+      sel.filter(e => e.datum === d).map(e => `<tr><td style="width:55px">${esc(e.zeit)}</td><td style="width:110px">${TYPEN[e.typ].name}</td><td>${esc(beschreibung(e))}${e.notiz ? ' – ' + esc(e.notiz) : ''}</td></tr>`).join('') +
+      '</tbody></table>';
+  });
+  $('#druck').innerHTML = html;
+  window.print();
+};
+
+$('#mCsv').onclick = () => {
+  const grenze = abDatum(+$('#mZeitraum').value);
+  const zelle = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  const zeilen = [['Datum','Uhrzeit','Art','Was','Menge','Stuhlgang','Bauchkrämpfe','Fettig','Notiz'].map(zelle).join(';')];
+  daten.filter(e => e.datum >= grenze).sort((a,b) => (a.datum+a.zeit).localeCompare(b.datum+b.zeit)).forEach(e => {
+    zeilen.push([
+      new Date(e.datum+'T12:00').toLocaleDateString('de-DE'), e.zeit, TYPEN[e.typ].name,
+      (e.typ === 'toilette' || e.typ === 'bauchweh') ? '' : e.text, e.menge || e.staerke || '',
+      e.typ === 'toilette' ? (STUHL[e.stuhl] ? STUHL[e.stuhl].name : '') : '',
+      e.typ === 'toilette' ? (e.kraempfe ? 'ja' : 'nein') : '',
+      e.typ === 'essen' ? (e.fettig ? 'ja' : '') : '', e.notiz || ''
+    ].map(zelle).join(';'));
+  });
+  herunterladen('bauch-tagebuch_' + heute() + '.csv', '﻿' + zeilen.join('\r\n'), 'text/csv;charset=utf-8');
+  status('Excel-Datei gespeichert (im Ordner Downloads).');
+};
+
+$('#mSichern').onclick = () => {
+  herunterladen('bauch-tagebuch-sicherung_' + heute() + '.json', JSON.stringify({version:1, eintraege:daten}, null, 1), 'application/json');
+  status('Sicherung gespeichert (im Ordner Downloads).');
+};
+$('#mLaden').onclick = () => $('#mDatei').click();
+$('#mDatei').onchange = async ev => {
+  const datei = ev.target.files[0]; if (!datei) return;
+  try {
+    const inhalt = JSON.parse(await datei.text());
+    const liste = Array.isArray(inhalt) ? inhalt : inhalt.eintraege;
+    if (!Array.isArray(liste)) throw new Error();
+    const vorhanden = new Set(daten.map(e => e.id));
+    const neu = liste.filter(e => e && e.id && e.datum && e.zeit && TYPEN[e.typ] && !vorhanden.has(e.id));
+    daten = daten.concat(neu); speichern(); renderTag();
+    status(neu.length + ' Einträge zurückgeholt.');
+  } catch(e){ status('Diese Datei konnte ich nicht lesen.'); }
+  ev.target.value = '';
+};
+
+(function(){const h=new Date().getHours();const g=h<11?"Guten Morgen":h<18?"Hallo":"Guten Abend";document.getElementById("gruss").textContent=g+", Steffi – schön, dass du da bist 💗";})();
+renderTag();
+</script>
+</body>
+</html>
