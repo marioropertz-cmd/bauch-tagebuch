@@ -219,7 +219,7 @@
     <button class="mehrknopf" id="mLaden">📂 Sicherung laden<small>Einträge aus einer Sicherungsdatei zurückholen</small></button>
     <input type="file" id="mDatei" accept=".json,application/json" hidden>
     <div id="status"></div>
-    <div class="hinweis info">Die Einträge bleiben nur hier in diesem Chrome auf diesem Rechner. Nichts geht ins Internet. Wenn der Browserverlauf komplett gelöscht wird, sind sie weg. Deshalb ab und zu „Sicherung speichern“.</div>
+    <div class="hinweis info">Die Einträge bleiben nur hier auf diesem Gerät. Nichts geht ins Internet. Wenn der Browserverlauf komplett gelöscht wird, sind sie weg. Deshalb ab und zu „Sicherung speichern“.</div>
   </section>
 </main>
 
@@ -574,10 +574,82 @@ function herunterladen(name, inhalt, mime){
 }
 function status(t){ $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 6000); }
 
-$('#mDruck').onclick = () => {
+/* iPhone/iPad: Aus der Startbildschirm-App heraus ignoriert iOS window.print() und Downloads.
+   Dort deshalb PDF bauen und über das Teilen-Menü ausgeben (Drucken, Dateien, Mail, WhatsApp). */
+const IST_APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function skriptLaden(src){
+  return new Promise((ok, nein) => {
+    const da = document.querySelector('script[src="' + src + '"]');
+    if (da){ if (da.dataset.fertig) ok(); else { da.addEventListener('load', ok); da.addEventListener('error', nein); } return; }
+    const s = document.createElement('script'); s.src = src;
+    s.onload = () => { s.dataset.fertig = '1'; ok(); }; s.onerror = () => { s.remove(); nein(); };
+    document.head.appendChild(s);
+  });
+}
+const PDF_LIBS = () => skriptLaden('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+  .then(() => skriptLaden('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'));
+if (IST_APPLE) PDF_LIBS().catch(() => {});   // vorladen, damit das Teilen direkt beim Tippen klappt
+
+async function dateiAusgeben(name, blob){
+  const datei = new File([blob], name, {type: blob.type});
+  if (IST_APPLE && navigator.canShare && navigator.canShare({files:[datei]})){
+    try { await navigator.share({files:[datei]}); return 'geteilt'; }
+    catch(e){ if (e.name === 'AbortError') return 'abgebrochen'; if (e.name === 'NotAllowedError') return 'nochmal'; }
+  }
+  herunterladen(name, blob, blob.type);
+  return 'geladen';
+}
+
+const pdfText = s => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF–—„“”‚‘’…•€\n]/g, '').replace(/\s+/g, ' ').trim();
+function arztPdf(tage, sel){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const rosa = [224, 69, 123];
+  doc.setFillColor(...rosa); doc.rect(0, 0, 210, 22, 'F');
+  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18);
+  doc.text('Bauch-Tagebuch', 14, 14);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+  doc.text((tage ? 'letzte ' + tage + ' Tage' : 'alle Einträge') + ' · erstellt am ' + new Date().toLocaleDateString('de-DE'), 196, 14, {align:'right'});
+  doc.setTextColor(40);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Übersicht pro Tag', 14, 32);
+  const stil = {theme:'grid', styles:{fontSize:9, cellPadding:1.6, lineColor:[230,200,212]}, headStyles:{fillColor:rosa, textColor:255},
+                alternateRowStyles:{fillColor:[255,240,245]}, margin:{left:14, right:14}};
+  const z = n => n ? String(n) : '–';
+  doc.autoTable({...stil, startY:35,
+    head:[['Tag', 'Medikament', 'Durchfall', 'Normal', 'Hart', 'Nichts gekommen', 'Krämpfe']],
+    body: tagesStatistik(tage).map(([iso, t]) => [pdfText(kurzDatum(iso)), pdfText(t.medi.join(', ')) || '–', z(t.durchfall), z(t.normal), z(t.hart), z(t.keiner), z(t.kraempfe)]),
+    columnStyles:{2:{halign:'center'}, 3:{halign:'center'}, 4:{halign:'center'}, 5:{halign:'center'}, 6:{halign:'center'}}});
+  let y = doc.lastAutoTable.finalY + 10;
+  if (y > 270){ doc.addPage(); y = 20; }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Alle Einträge', 14, y);
+  let letzterTag = '';
+  doc.autoTable({...stil, startY:y + 3,
+    head:[['Datum', 'Uhrzeit', 'Art', 'Eintrag']],
+    body: sel.map(e => {
+      const tag = e.datum === letzterTag ? '' : new Date(e.datum + 'T12:00').toLocaleDateString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'});
+      letzterTag = e.datum;
+      return [pdfText(tag), e.zeit, TYPEN[e.typ].name, pdfText(beschreibung(e) + (e.notiz ? ' – ' + e.notiz : ''))];
+    }),
+    columnStyles:{0:{cellWidth:30}, 1:{cellWidth:16}, 2:{cellWidth:26}}});
+  const seiten = doc.getNumberOfPages();
+  for (let i = 1; i <= seiten; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text('Seite ' + i + ' von ' + seiten, 196, 290, {align:'right'}); }
+  return doc.output('blob');
+}
+
+$('#mDruck').onclick = async () => {
   const tage = +$('#mZeitraum').value;
   const grenze = abDatum(tage);
   const sel = daten.filter(e => e.datum >= grenze).sort((a,b) => (a.datum+a.zeit).localeCompare(b.datum+b.zeit));
+  if (IST_APPLE){
+    if (!window.jspdf || !window.jspdf.jsPDF.API.autoTable){
+      status('Einen Moment, der Ausdruck wird vorbereitet …');
+      try { await PDF_LIBS(); } catch(e){ status('Dafür braucht das Handy kurz Internet. Bitte nochmal tippen.'); return; }
+    }
+    const erg = await dateiAusgeben('Bauch-Tagebuch_' + heute() + '.pdf', arztPdf(tage, sel));
+    if (erg === 'nochmal') status('Fertig vorbereitet – bitte nochmal auf „Für den Arzt“ tippen.');
+    else if (erg === 'geteilt') status('Im Teilen-Menü „Drucken“ wählen oder z. B. per Mail an die Praxis schicken.');
+    return;
+  }
   const tageListe = [...new Set(sel.map(e => e.datum))];
   let html = `<h1 style="font-size:16pt;margin:0">Bauch-Tagebuch</h1>
     <p>Zeitraum: ${tage ? 'letzte ' + tage + ' Tage' : 'alle Einträge'} · gedruckt am ${new Date().toLocaleDateString('de-DE')}</p>
@@ -607,13 +679,14 @@ $('#mCsv').onclick = () => {
       e.typ === 'essen' ? (e.fettig ? 'ja' : '') : '', e.notiz || ''
     ].map(zelle).join(';'));
   });
-  herunterladen('bauch-tagebuch_' + heute() + '.csv', '﻿' + zeilen.join('\r\n'), 'text/csv;charset=utf-8');
-  status('Excel-Datei gespeichert (im Ordner Downloads).');
+  dateiAusgeben('bauch-tagebuch_' + heute() + '.csv', new Blob(['﻿' + zeilen.join('\r\n')], {type:'text/csv'}))
+    .then(erg => { if (erg === 'geladen') status('Excel-Datei gespeichert (im Ordner Downloads).'); });
 };
 
 $('#mSichern').onclick = () => {
-  herunterladen('bauch-tagebuch-sicherung_' + heute() + '.json', JSON.stringify({version:1, eintraege:daten}, null, 1), 'application/json');
-  status('Sicherung gespeichert (im Ordner Downloads).');
+  dateiAusgeben('bauch-tagebuch-sicherung_' + heute() + '.json', new Blob([JSON.stringify({version:1, eintraege:daten}, null, 1)], {type:'application/json'}))
+    .then(erg => { if (erg === 'geladen') status('Sicherung gespeichert (im Ordner Downloads).');
+                   else if (erg === 'geteilt') status('Sicherung weitergegeben – am besten in „Dateien“ sichern.'); });
 };
 $('#mLaden').onclick = () => $('#mDatei').click();
 $('#mDatei').onchange = async ev => {
