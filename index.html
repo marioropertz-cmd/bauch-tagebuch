@@ -95,6 +95,7 @@
     background:#fff;cursor:pointer;font-weight:600}
   .wahl button.an{border-color:var(--accent);background:var(--accent);color:#fff}
   .haken{display:flex;align-items:center;gap:10px;margin-top:10px;cursor:pointer}
+  [hidden]{display:none!important}
   .haken input{width:22px;height:22px;accent-color:var(--accent)}
   .aktionen{display:flex;gap:8px;margin-top:18px}
   .aktionen button{padding:13px 15px;border-radius:14px;border:1px solid var(--line);
@@ -129,6 +130,8 @@
     #druck table{font-size:10pt}
     #druck th,#druck td{border-bottom:1px solid #bbb;color:#000}
     #druck h2{margin:14px 0 4px;font-size:12pt;border-bottom:2px solid #000}
+    #druck .stuhlzeile,#druck .stuhlzeile td,#druck .stuhlmarke{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #druck .stuhlmarke{padding:1px 6px;border-radius:4px;margin-right:4px}
   }
 </style>
 </head>
@@ -287,6 +290,15 @@ const STUHL = {
   keiner:    {icon:'⛔', name:'Nichts gekommen'}
 };
 const MENGEN = ['½ Beutel', '1 Beutel', '2 Beutel'];
+// Beutel-Mengen gibt es nur beim Cholesterin-Mittel (Cholestyramin/Colestyramin, Colesevelam …)
+const istBeutelMedi = t => /chol|colest|coles|beutel|quantalan|lipocol/i.test(String(t || ''));
+// Farben für Stuhlgang im Arzt-Ausdruck
+const STUHL_FARBE = {
+  durchfall: {rgb:[255,214,170], css:'#ffd6aa'},
+  normal:    {rgb:[205,240,208], css:'#cdf0d0'},
+  hart:      {rgb:[226,206,184], css:'#e2ceb8'},
+  keiner:    {rgb:[222,222,222], css:'#dedede'}
+};
 
 let daten = laden();
 function laden(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
@@ -426,7 +438,7 @@ function oeffnen(neuTyp, id){
     $('#fFettig').checked = !!e.fettig;
     const vs = vorschlaege(typ);
     $('#fVorschlag').innerHTML = vs.map(v => `<button type="button">${esc(v)}</button>`).join('');
-    $('#fVorschlag').querySelectorAll('button').forEach(b => b.onclick = () => { $('#fText').value = b.textContent; });
+    $('#fVorschlag').querySelectorAll('button').forEach(b => b.onclick = () => { $('#fText').value = b.textContent; mengeZeigen(); });
   }
   if (typ === 'medi' || typ === 'bauchweh'){
     let optionen = MENGEN;
@@ -436,16 +448,21 @@ function oeffnen(neuTyp, id){
         const l = daten.filter(x => x.typ === 'medi').sort((a,b) => zeitpunkt(b) - zeitpunkt(a))[0];
         letzteMenge = l ? l.menge : null;
       }
-      wahlMenge = e.menge || letzteMenge || '1 Beutel';
-      $('#fMengeLabel').textContent = 'Menge';
+      wahlMenge = bearbeitet ? (e.menge || null) : (letzteMenge || '1 Beutel');
+      $('#fMengeLabel').textContent = 'Wie viele Beutel? (nochmal antippen = abwählen)';
     } else {
       optionen = STAERKEN;
       wahlMenge = e.staerke || 'mittel';
       $('#fMengeLabel').textContent = 'Wie stark?';
     }
     $('#fMenge').innerHTML = optionen.map(m => `<button type="button" data-wert="${m}">${m}</button>`).join('');
-    $('#fMenge').querySelectorAll('button').forEach(b => b.onclick = () => { wahlMenge = b.dataset.wert; wahlSetzen($('#fMenge'), wahlMenge); });
+    $('#fMenge').querySelectorAll('button').forEach(b => b.onclick = () => {
+      // Beim Medikament lässt sich die Beutel-Menge durch erneutes Antippen wieder abwählen
+      wahlMenge = (typ === 'medi' && wahlMenge === b.dataset.wert) ? null : b.dataset.wert;
+      wahlSetzen($('#fMenge'), wahlMenge);
+    });
     wahlSetzen($('#fMenge'), wahlMenge);
+    mengeZeigen();
   }
   if (typ === 'toilette'){
     wahlStuhl = e.stuhl || null;
@@ -458,6 +475,13 @@ function oeffnen(neuTyp, id){
   dlg.showModal();
   if (typ === 'essen' || typ === 'trinken') setTimeout(() => $('#fText').focus(), 50);
 }
+
+// Beutel-Auswahl beim Medikament nur zeigen, wenn es das Cholesterin-Mittel ist
+function mengeZeigen(){
+  if (typ !== 'medi') return;
+  $('#bMenge').hidden = !istBeutelMedi($('#fText').value);
+}
+$('#fText').addEventListener('input', mengeZeigen);
 
 $('#fKraempfe').querySelectorAll('button').forEach(b => b.onclick = () => { wahlKraempfe = b.dataset.wert; wahlSetzen($('#fKraempfe'), wahlKraempfe); });
 $('#fAbbrechen').onclick = () => dlg.close();
@@ -481,7 +505,10 @@ $('#frm').addEventListener('submit', ev => {
   if (typ === 'toilette'){ eintrag.stuhl = wahlStuhl; eintrag.kraempfe = wahlKraempfe === 'ja'; }
   else if (typ !== 'bauchweh') { eintrag.text = text || (typ === 'medi' ? 'Medikament' : ''); }
   if (typ === 'essen') eintrag.fettig = $('#fFettig').checked;
-  if (typ === 'medi') eintrag.menge = wahlMenge;
+  if (typ === 'medi'){
+    if (istBeutelMedi(eintrag.text) && wahlMenge) eintrag.menge = wahlMenge;
+    else delete eintrag.menge;
+  }
   if (typ === 'bauchweh') eintrag.staerke = wahlMenge;
   if (!bearbeitet) daten.push(eintrag);
   speichern(); dlg.close(); renderTag();
@@ -508,7 +535,7 @@ function tagesStatistik(tage){
   const tageMap = {};
   daten.filter(e => e.datum >= grenze && e.datum <= heute()).forEach(e => {
     const t = tageMap[e.datum] || (tageMap[e.datum] = {medi:[], durchfall:0, normal:0, hart:0, keiner:0, kraempfe:0});
-    if (e.typ === 'medi') t.medi.push(e.menge || '');
+    if (e.typ === 'medi') t.medi.push(e.menge || e.text || 'Medikament');
     if (e.typ === 'toilette'){ t[e.stuhl] = (t[e.stuhl]||0) + 1; if (e.kraempfe) t.kraempfe++; }
     if (e.typ === 'bauchweh') t.kraempfe++;
   });
@@ -622,15 +649,32 @@ function arztPdf(tage, sel){
   let y = doc.lastAutoTable.finalY + 10;
   if (y > 270){ doc.addPage(); y = 20; }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Alle Einträge', 14, y);
+  // Legende: Stuhlgang farbig markiert
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+  let lx = 52;
+  doc.text('Stuhlgang:', lx, y); lx += 16;
+  Object.entries(STUHL).forEach(([k, v]) => {
+    doc.setFillColor(...STUHL_FARBE[k].rgb); doc.rect(lx, y - 3, 4, 4, 'F');
+    const n = pdfText(v.name); doc.text(n, lx + 5.5, y); lx += 8 + doc.getTextWidth(n);
+  });
   let letzterTag = '';
   doc.autoTable({...stil, startY:y + 3,
     head:[['Datum', 'Uhrzeit', 'Art', 'Eintrag']],
     body: sel.map(e => {
       const tag = e.datum === letzterTag ? '' : new Date(e.datum + 'T12:00').toLocaleDateString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'});
       letzterTag = e.datum;
-      return [pdfText(tag), e.zeit, TYPEN[e.typ].name, pdfText(beschreibung(e) + (e.notiz ? ' – ' + e.notiz : ''))];
+      const art = e.typ === 'toilette' ? 'Stuhlgang' : TYPEN[e.typ].name;
+      return [pdfText(tag), e.zeit, art, pdfText(beschreibung(e) + (e.notiz ? ' – ' + e.notiz : ''))];
     }),
-    columnStyles:{0:{cellWidth:30}, 1:{cellWidth:16}, 2:{cellWidth:26}}});
+    columnStyles:{0:{cellWidth:30}, 1:{cellWidth:16}, 2:{cellWidth:26}},
+    didParseCell: d => {
+      if (d.section !== 'body') return;
+      const e = sel[d.row.index];
+      if (e && e.typ === 'toilette' && STUHL_FARBE[e.stuhl] && d.column.index > 0){
+        d.cell.styles.fillColor = STUHL_FARBE[e.stuhl].rgb;
+        d.cell.styles.fontStyle = 'bold';
+      }
+    }});
   const seiten = doc.getNumberOfPages();
   for (let i = 1; i <= seiten; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text('Seite ' + i + ' von ' + seiten, 196, 290, {align:'right'}); }
   return doc.output('blob');
@@ -656,10 +700,15 @@ $('#mDruck').onclick = async () => {
     <h2>Übersicht</h2>
     <p style="font-size:9pt">💊 Medikament · 💧 Durchfall · ✅ normal · 🪨 hart · ⛔ nichts gekommen · 😣 Bauchkrämpfe</p>
     ${tagesTabelle(tagesStatistik(tage))}
-    <h2>Alle Einträge</h2>`;
+    <h2>Alle Einträge</h2>
+    <p style="font-size:9pt">Stuhlgang: ${Object.entries(STUHL).map(([k,v]) => `<span class="stuhlmarke" style="background:${STUHL_FARBE[k].css}">${v.icon} ${v.name}</span>`).join(' ')}</p>`;
   tageListe.forEach(d => {
     html += `<h3 style="margin:10px 0 2px;font-size:11pt">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}</h3><table><tbody>` +
-      sel.filter(e => e.datum === d).map(e => `<tr><td style="width:55px">${esc(e.zeit)}</td><td style="width:110px">${TYPEN[e.typ].name}</td><td>${esc(beschreibung(e))}${e.notiz ? ' – ' + esc(e.notiz) : ''}</td></tr>`).join('') +
+      sel.filter(e => e.datum === d).map(e => {
+        const klo = e.typ === 'toilette' && STUHL_FARBE[e.stuhl];
+        const st = klo ? ` class="stuhlzeile" style="background:${STUHL_FARBE[e.stuhl].css};font-weight:700"` : '';
+        return `<tr${st}><td style="width:55px">${esc(e.zeit)}</td><td style="width:110px">${klo ? STUHL[e.stuhl].icon + ' Stuhlgang' : TYPEN[e.typ].name}</td><td>${esc(beschreibung(e))}${e.notiz ? ' – ' + esc(e.notiz) : ''}</td></tr>`;
+      }).join('') +
       '</tbody></table>';
   });
   $('#druck').innerHTML = html;
