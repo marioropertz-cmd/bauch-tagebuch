@@ -289,7 +289,7 @@ const STUHL = {
   hart:      {icon:'🪨', name:'Hart / Verstopfung'},
   keiner:    {icon:'⛔', name:'Nichts gekommen'}
 };
-const MENGEN = ['½ Beutel', '1 Beutel', '2 Beutel'];
+const MENGEN = ['0,5 g', '1 g', '2 g', '3 g', '4 g'];
 // Beutel-Mengen gibt es nur beim Cholesterin-Mittel (Cholestyramin/Colestyramin, Colesevelam …)
 const istBeutelMedi = t => /chol|colest|coles|beutel|quantalan|lipocol/i.test(String(t || ''));
 // Farben für Stuhlgang im Arzt-Ausdruck
@@ -431,7 +431,9 @@ function oeffnen(neuTyp, id){
     let text = e.text || '';
     if (!bearbeitet && typ === 'medi'){
       const letztes = daten.filter(x => x.typ === 'medi').sort((a,b) => zeitpunkt(b) - zeitpunkt(a))[0];
-      text = letztes ? letztes.text : 'Cholestyramin 4 g';
+      text = letztes ? letztes.text : 'Cholestyramin';
+      // Dosis steht jetzt in der Gramm-Auswahl, nicht mehr im Namen
+      if (istBeutelMedi(text)) text = text.replace(/\s*\d+([,.]\d+)?\s*g\s*$/i, '');
     }
     $('#fText').value = text;
     $('#fText').placeholder = typ === 'essen' ? 'z. B. Toast mit Käse' : typ === 'trinken' ? 'z. B. Kaffee' : '';
@@ -448,8 +450,10 @@ function oeffnen(neuTyp, id){
         const l = daten.filter(x => x.typ === 'medi').sort((a,b) => zeitpunkt(b) - zeitpunkt(a))[0];
         letzteMenge = l ? l.menge : null;
       }
-      wahlMenge = bearbeitet ? (e.menge || null) : (letzteMenge || '1 Beutel');
-      $('#fMengeLabel').textContent = 'Wie viele Beutel? (nochmal antippen = abwählen)';
+      wahlMenge = bearbeitet ? (e.menge || null) : (MENGEN.includes(letzteMenge) ? letzteMenge : null);
+      // alte Einträge (z. B. „1 Beutel“) beim Ändern weiter anzeigen
+      if (e.menge && !MENGEN.includes(e.menge)) optionen = [e.menge, ...MENGEN];
+      $('#fMengeLabel').textContent = 'Wie viel Gramm? (nochmal antippen = abwählen)';
     } else {
       optionen = STAERKEN;
       wahlMenge = e.staerke || 'mittel';
